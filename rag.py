@@ -218,12 +218,13 @@ class Rag:
 
         return self.vector_db
 
-    def retrieve_documents(self, question: str, k: int = 5):
+    def retrieve_document_objects(self, question: str, k: int = 5):
+        """Return retrieved Document objects using the app's hybrid retriever."""
 
         if self.ensemble_retriever is None:
             raise RuntimeError("Ensemble retriever is not initialized.")
 
-        if not question.strip():
+        if not isinstance(question, str) or not question.strip():
             raise ValueError("Question cannot be empty.")
 
         if k < 1:
@@ -233,7 +234,12 @@ class Rag:
         bm25_retriever.k = k
         faiss_retriever.search_kwargs["k"] = k
 
-        retrieved_chunks = self.ensemble_retriever.invoke(question)
+        return self.ensemble_retriever.invoke(question)
+
+    def retrieve_documents(self, question: str, k: int = 5):
+        """Return formatted context from the same hybrid retrieval method."""
+
+        retrieved_chunks = self.retrieve_document_objects(question, k=k)
 
         context = "\n\n".join(
             f"[Source: {Path(doc.metadata.get('source', 'Unknown')).name}]\n"
