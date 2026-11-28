@@ -116,11 +116,8 @@ async def main():
         }
 
         try:
-            # Match the app: ask both retrievers for TOP_K, then fuse their results.
-            bm25_retriever, faiss_retriever = rag.ensemble_retriever.retrievers
-            bm25_retriever.k = TOP_K
-            faiss_retriever.search_kwargs["k"] = TOP_K
-            docs = rag.ensemble_retriever.invoke(question)
+            # Use the exact same retrieval method as the live application.
+            docs = rag.retrieve_document_objects(question=question, k=TOP_K)
 
             contexts = [doc.page_content for doc in docs]
             sources = list(dict.fromkeys(
