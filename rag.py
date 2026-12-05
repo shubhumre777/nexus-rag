@@ -76,12 +76,9 @@ class Rag:
                 If the answer is not present in the context, clearly say that the uploaded
                 documents do not contain that information. Do not invent facts.
 
-                When the context supports an answer, finish with:
-                fetched from -> filename.ext
-
-                Use only the source filename, not its folder path. Mention only sources
-                that actually support the answer. If the information is absent, do not
-                mention a source.
+                Answer naturally and do not generate source filenames or citations.
+                Source filenames and page numbers are collected from retrieved document
+                metadata by the application and displayed separately.
 
                 if anyone ask out of the knowledge of the folder just reply that : I am only allowed to answer 
                 according to your uploaded document not out of that .
@@ -332,8 +329,8 @@ class Rag:
 
         retrieved_chunks = self.retrieve_document_objects(question, k=k)
 
-        context = "\\n\\n".join(
-            f"[Source: {Path(doc.metadata.get('source', 'Unknown')).name}]\\n"
+        context = "\n\n".join(
+            f"[Source: {Path(doc.metadata.get('source', 'Unknown')).name}]\n"
             f"{doc.page_content}"
             for doc in retrieved_chunks
         )
