@@ -52,19 +52,6 @@ for key, value in defaults.items():
         st.session_state[key] = value
 
 
-def get_sources(answer):
-    pattern = r"fetched from\s*(?:→|->)\s*([^\n]+)"
-    matches = re.findall(pattern, answer, flags=re.IGNORECASE)
-
-    sources = []
-    for match in matches:
-        filename = Path(match.strip()).name
-        if filename and filename not in sources:
-            sources.append(filename)
-
-    return sources
-
-
 def transparent_color(color, opacity=0.18):
     color = color.lstrip("#")
     red = int(color[0:2], 16)
@@ -124,7 +111,14 @@ def display_sources(sources):
     if sources:
         with st.expander("Retrieved sources"):
             for source in sources:
-                st.write(f"📄 {source}")
+                if isinstance(source, dict):
+                    filename = source.get("filename", "Unknown")
+                    page = source.get("page")
+                    label = f"{filename} (page {page + 1})" if isinstance(page, int) else filename
+                else:
+                    # Keep compatibility with previously stored chat messages.
+                    label = str(source)
+                st.write(f"📄 {label}")
 
 
 # Sidebar
@@ -324,28 +318,27 @@ if st.session_state.index_ready:
             st.markdown(question)
 
         with st.chat_message("assistant"):
-            with st.spinner("Searching your documents..."):
-                try:
-                    answer = st.session_state.rag.chat(
-                        question,
-                        st.session_state.session_id,
-                        k=5
-                    )
+            try:
+                answer_stream, sources = st.session_state.rag.stream_chat(
+                    question,
+                    st.session_state.session_id,
+                    k=5
+                )
 
-                    sources = get_sources(answer)
+                # Streamlit renders each text chunk as it arrives and returns
+                # the complete assembled answer after the iterator is consumed.
+                answer = st.write_stream(answer_stream)
+                display_sources(sources)
 
-                    st.markdown(answer)
-                    display_sources(sources)
+                st.session_state.messages.append({
+                    "role": "assistant",
+                    "content": answer,
+                    "sources": sources
+                })
 
-                    st.session_state.messages.append({
-                        "role": "assistant",
-                        "content": answer,
-                        "sources": sources
-                    })
-
-                except Exception as error:
-                    st.error("Something went wrong while generating your answer.")
-                    st.exception(error)
+            except Exception as error:
+                st.error("Something went wrong while streaming your answer.")
+                st.exception(error)
 
 else:
     st.info("Upload your documents from the sidebar and process them to start chatting.")
