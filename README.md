@@ -89,8 +89,8 @@ A Streamlit chat UI keeps the conversation for the active session so you can ask
 <tr>
 <td width="33%" valign="top">
 
-### 🧾 Source filenames
-Answers end with a `fetched from → filename.ext` line and the UI shows the retrieved source file.
+### 🧾 Retrieved source metadata
+The RAG layer returns filenames and available page numbers from retrieved document metadata separately from generated answer text.
 
 </td>
 <td width="33%" valign="top">
@@ -103,6 +103,26 @@ Each session builds its own **UUID-named** index; uploads go through temporary s
 
 ### 🎨 Custom UI
 Wide layout, custom CSS theme, project logo and a clear *upload → process → ask* flow.
+
+</td>
+</tr>
+<tr>
+<td width="33%" valign="top">
+
+### ⚡ Progressive answer streaming
+The chat UI renders answer text incrementally. If Groq fails before emitting text, Gemini is tried; an interruption after partial output is surfaced for retry rather than silently switching providers.
+
+</td>
+<td width="33%" valign="top">
+
+### 🧵 Stream-safe history
+Conversation history is updated only after the full response completes successfully. Retrieved filenames and page metadata are displayed separately from generated text.
+
+</td>
+<td width="33%" valign="top">
+
+### 🔁 Existing chat compatibility
+The non-streaming `chat()` and `ask()` methods remain available for existing callers.
 
 </td>
 </tr>
@@ -318,6 +338,10 @@ streamlit run app.py
 | Fallback LLM | Gemini `gemini-3.6-flash` | Used if the primary call fails |
 | Index location | UUID-based per-session path | Keeps concurrent sessions' indexes apart |
 
+### Streaming behavior
+
+The UI uses Streamlit's `st.write_stream()` to render response chunks as they arrive. Groq is the primary streaming provider; Gemini is tried if Groq fails before emitting output. Once partial text has been displayed, the app does not switch providers because that could duplicate or contradict visible text. Instead, it reports the interruption so the user can retry. Retrieved filenames and available page numbers are collected from LangChain Document metadata and shown separately from generated answer text. LangChain chat models whose default `stream()` implementation delegates to `invoke()` remain compatible, but may return a single completed chunk rather than progressive tokens.
+
 ## 📁 Project structure
 
 ```text
@@ -355,7 +379,7 @@ NEXUS RAG is a **portfolio / demo project**, not a hardened multi-tenant platfor
 - **In-memory chat history** - lost on restart or new session; there is no database.
 - **Ephemeral hosting storage** - Community Cloud files and indexes should not be assumed durable.
 - **Retrieval quality isn't guaranteed** - 0.5 / 0.5 weights and 1000 / 100 chunking are unvalidated defaults.
-- **Source attribution is model-generated** - the `fetched from → file` line comes from the LLM and is parsed by the UI; it is *not* a structured, page-level citation.
+- **Source attribution is retrieval-based, not claim-level citation** - the UI displays filenames and available page numbers from retrieved document metadata. This indicates which files supplied context, but does not prove that every generated claim is supported by a specific passage.
 - **Scanned PDFs** - image-only PDFs have no extractable text; OCR isn't part of the ingestion path.
 - **Scale unknown** - no load tests, latency numbers, or concurrent-user capacity have been measured.
 - **Provider dependency** - outages, rate limits, quotas or retired models affect availability, and both API keys are currently required.

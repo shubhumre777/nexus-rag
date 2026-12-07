@@ -27,8 +27,7 @@ python-dotenv
 #Text Extractor : 
 markitdown[pdf,docx]
 
-streamlit
-
+streamlit>=1.31.0
 langchain-groq
 langchain-google-genai
 langchain-huggingface
