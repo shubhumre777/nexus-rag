@@ -38,11 +38,12 @@ if logo_path.exists():
     st.logo(str(logo_path), size="large")
 
 
-# Initialize session state.
+# Keep app data in Streamlit's session memory.
+# Nothing here is saved permanently to a database.
 defaults = {
     "rag": None,
-    "messages": [],
-    "session_id": str(uuid.uuid4()),
+    "conversations": {},
+    "active_conversation_id": None,
     "index_id": None,
     "index_ready": False,
     "uploaded_files": [],
@@ -50,6 +51,39 @@ defaults = {
 for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
+
+
+# Each chat gets its own ID, messages and RAG history.
+def create_new_chat():
+    chat_id = str(uuid.uuid4())
+    st.session_state.conversations[chat_id] = {
+        "title": "New chat",
+        "messages": [],
+    }
+    st.session_state.active_conversation_id = chat_id
+    return chat_id
+
+
+def get_active_chat():
+    chat_id = st.session_state.active_conversation_id
+    return st.session_state.conversations.get(chat_id)
+
+
+def delete_chat(chat_id):
+    # Remove the chat from the UI and its matching RAG memory.
+    st.session_state.conversations.pop(chat_id, None)
+
+    if st.session_state.rag:
+        st.session_state.rag.clear_history(chat_id)
+
+    if st.session_state.active_conversation_id == chat_id:
+        st.session_state.active_conversation_id = None
+
+    # Always leave one chat ready to use.
+    if not st.session_state.conversations:
+        create_new_chat()
+    elif st.session_state.active_conversation_id is None:
+        st.session_state.active_conversation_id = next(iter(st.session_state.conversations))
 
 
 def transparent_color(color, opacity=0.18):
@@ -86,8 +120,10 @@ def process_documents(uploaded_files):
         st.session_state.rag = rag
         st.session_state.index_id = new_index_id
         st.session_state.index_ready = True
-        st.session_state.messages = []
-        st.session_state.session_id = str(uuid.uuid4())
+        # A new knowledge base starts with fresh, empty chat threads.
+        st.session_state.conversations = {}
+        st.session_state.active_conversation_id = None
+        create_new_chat()
         st.session_state.uploaded_files = [
             Path(file.name).name for file in uploaded_files
         ]
@@ -173,14 +209,44 @@ with st.sidebar:
 
     st.divider()
 
-    if st.button("Clear conversation", use_container_width=True):
-        st.session_state.messages = []
-        st.session_state.session_id = str(uuid.uuid4())
+    # Chat controls only appear after a knowledge base is ready.
+    if st.session_state.index_ready:
+        st.divider()
+        st.subheader("Your chats")
 
-        if st.session_state.rag:
-            st.session_state.rag.clear_history(st.session_state.session_id)
+        if st.button("＋ New chat", use_container_width=True):
+            create_new_chat()
+            st.rerun()
 
-        st.rerun()
+        chat_ids = list(st.session_state.conversations.keys())
+        if chat_ids:
+            active_id = st.session_state.active_conversation_id
+            if active_id not in chat_ids:
+                active_id = chat_ids[0]
+
+            selected_id = st.selectbox(
+                "Switch conversation",
+                options=chat_ids,
+                index=chat_ids.index(active_id),
+                format_func=lambda chat_id: st.session_state.conversations[chat_id]["title"],
+                label_visibility="collapsed",
+            )
+            st.session_state.active_conversation_id = selected_id
+
+            if st.button("Delete this chat", use_container_width=True):
+                delete_chat(selected_id)
+                st.rerun()
+
+        if st.button("Clear all chats", use_container_width=True):
+            # Clear the RAG memory for every thread as well.
+            if st.session_state.rag:
+                for chat_id in list(st.session_state.conversations):
+                    st.session_state.rag.clear_history(chat_id)
+
+            st.session_state.conversations = {}
+            st.session_state.active_conversation_id = None
+            create_new_chat()
+            st.rerun()
 
 
 # Theme
@@ -296,49 +362,57 @@ st.markdown(
 st.divider()
 
 
-# Display conversation
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-        display_sources(message.get("sources", []))
+# Show only the messages from the currently selected chat.
+active_chat = get_active_chat()
 
-
-# Chat
 if st.session_state.index_ready:
+    if active_chat is None:
+        st.info("Create a new chat from the sidebar to get started.")
+    else:
+        for message in active_chat["messages"]:
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
+                display_sources(message.get("sources", []))
 
-    question = st.chat_input("Ask something about your uploaded documents...")
+        question = st.chat_input("Ask something about your uploaded documents...")
 
-    if question:
-        st.session_state.messages.append({
-            "role": "user",
-            "content": question
-        })
+        if question:
+            # Save this question in the selected chat only.
+            active_chat["messages"].append({
+                "role": "user",
+                "content": question,
+            })
 
-        with st.chat_message("user"):
-            st.markdown(question)
+            # Give the chat a useful title after its first question.
+            if active_chat["title"] == "New chat":
+                active_chat["title"] = question[:32] + ("..." if len(question) > 32 else "")
 
-        with st.chat_message("assistant"):
-            try:
-                answer_stream, sources = st.session_state.rag.stream_chat(
-                    question,
-                    st.session_state.session_id,
-                    k=5
-                )
+            with st.chat_message("user"):
+                st.markdown(question)
 
-                # Streamlit renders each text chunk as it arrives and returns
-                # the complete assembled answer after the iterator is consumed.
-                answer = st.write_stream(answer_stream)
-                display_sources(sources)
+            with st.chat_message("assistant"):
+                try:
+                    # The chat ID keeps LangChain history separate per thread.
+                    answer_stream, sources = st.session_state.rag.stream_chat(
+                        question,
+                        st.session_state.active_conversation_id,
+                        k=5,
+                    )
 
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": answer,
-                    "sources": sources
-                })
+                    answer = st.write_stream(answer_stream)
+                    display_sources(sources)
 
-            except Exception as error:
-                st.error("Something went wrong while streaming your answer.")
-                st.exception(error)
+                    active_chat["messages"].append({
+                        "role": "assistant",
+                        "content": answer,
+                        "sources": sources,
+                    })
+
+                except Exception as error:
+                    # Keep the visible chat tidy if answer generation fails.
+                    active_chat["messages"].pop()
+                    st.error("Something went wrong while generating your answer.")
+                    st.exception(error)
 
 else:
     st.info("Upload your documents from the sidebar and process them to start chatting.")
