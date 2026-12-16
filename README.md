@@ -342,6 +342,8 @@ streamlit run app.py
 
 The UI uses Streamlit's `st.write_stream()` to render response chunks as they arrive. Groq is the primary streaming provider; Gemini is tried if Groq fails before emitting output. Once partial text has been displayed, the app does not switch providers because that could duplicate or contradict visible text. Instead, it reports the interruption so the user can retry. Retrieved filenames and available page numbers are collected from LangChain Document metadata and shown separately from generated answer text. LangChain chat models whose default `stream()` implementation delegates to `invoke()` remain compatible, but may return a single completed chunk rather than progressive tokens.
 
+**Implementation details:** In `rag.py`, `stream_chat()` retrieves relevant documents, prepares the prompt with the selected conversation's history, and returns a response iterator alongside source metadata. The iterator is produced by `_stream_response_chunks()`, which uses separate LangChain streaming chains for Groq and Gemini with `StrOutputParser`. In `app.py`, the iterator is passed to Streamlit's `st.write_stream()` so answer text can appear progressively in the chat. The completed response is added to conversation history only after the iterator finishes successfully; an interrupted stream is not saved as a completed assistant response.
+
 ## 📁 Project structure
 
 ```text
