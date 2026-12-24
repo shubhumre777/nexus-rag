@@ -33,6 +33,7 @@ for key in (
     "GROQ_API_KEY",
     "GOOGLE_API_KEY",
     "LANGSMITH_TRACING",
+    "LANGSMITH_ENDPOINT",
     "LANGSMITH_API_KEY",
     "LANGSMITH_PROJECT",
 ):
