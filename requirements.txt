@@ -34,3 +34,6 @@ langchain-huggingface
 sentence-transformers
 
 rank_bm25
+
+# LangSmith tracing and observability
+langsmith

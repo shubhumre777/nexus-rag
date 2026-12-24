@@ -28,10 +28,16 @@ def get_embedding_model():
 
 
 
-# Read API keys from Streamlit secrets when deployed.
-for key in ("GROQ_API_KEY", "GOOGLE_API_KEY"):
+# Read API keys and LangSmith configuration from Streamlit secrets.
+for key in (
+    "GROQ_API_KEY",
+    "GOOGLE_API_KEY",
+    "LANGSMITH_TRACING",
+    "LANGSMITH_API_KEY",
+    "LANGSMITH_PROJECT",
+):
     if key in st.secrets:
-        os.environ[key] = st.secrets[key]
+        os.environ[key] = str(st.secrets[key])
 
 logo_path = Path("assets/logo.png")
 if logo_path.exists():
