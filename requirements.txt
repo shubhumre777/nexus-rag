@@ -10,7 +10,7 @@ langchain-ollama
 ollama
 
 # Local embeddings
-fastembed==0.10.0
+fastembed==0.9.1
 sentence-transformers
 
 # Vector database
