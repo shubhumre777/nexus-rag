@@ -4,7 +4,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv(override=True)
+load_dotenv(override=False)
 warnings.filterwarnings("ignore", category=UserWarning)
 
 from langchain_groq import ChatGroq
