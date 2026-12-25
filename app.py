@@ -8,8 +8,6 @@ from pathlib import Path
 import streamlit as st
 from langchain_community.embeddings import FastEmbedEmbeddings
 
-from rag import Rag
-
 
 st.set_page_config(
     page_title="NEXUS RAG",
@@ -28,7 +26,7 @@ def get_embedding_model():
 
 
 
-# Read API keys and LangSmith configuration from Streamlit secrets.
+# Read API keys and isolated NEXUS RAG LangSmith configuration from Streamlit secrets.
 for key in (
     "GROQ_API_KEY",
     "GOOGLE_API_KEY",
@@ -36,9 +34,19 @@ for key in (
     "LANGSMITH_ENDPOINT",
     "LANGSMITH_API_KEY",
     "LANGSMITH_PROJECT",
+    "LANGSMITH_AGENT_ID",
+    "LANGSMITH_AGENT_ENVIRONMENT",
 ):
     if key in st.secrets:
         os.environ[key] = str(st.secrets[key])
+
+# Keep NEXUS RAG traces separate from other LangSmith projects/agents.
+os.environ["LANGSMITH_PROJECT"] = "NEXUS_RAG"
+os.environ["LANGSMITH_AGENT_ID"] = "NEXUS_RAG"
+os.environ["LANGSMITH_AGENT_ENVIRONMENT"] = "local"
+
+# Import the RAG pipeline only after tracing configuration is ready.
+from rag import Rag
 
 logo_path = Path("assets/logo.png")
 if logo_path.exists():
