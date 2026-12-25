@@ -34,16 +34,18 @@ for key in (
     "LANGSMITH_ENDPOINT",
     "LANGSMITH_API_KEY",
     "LANGSMITH_PROJECT",
-    "LANGSMITH_AGENT_ID",
-    "LANGSMITH_AGENT_ENVIRONMENT",
 ):
     if key in st.secrets:
         os.environ[key] = str(st.secrets[key])
 
-# Keep NEXUS RAG traces separate from other LangSmith projects/agents.
+# NEXUS RAG uses standard LangChain project-based tracing.
+# Keep its runs isolated in this dedicated LangSmith project.
 os.environ["LANGSMITH_PROJECT"] = "NEXUS_RAG"
-os.environ["LANGSMITH_AGENT_ID"] = "NEXUS_RAG"
-os.environ["LANGSMITH_AGENT_ENVIRONMENT"] = "local"
+
+# Safe diagnostics: never print the API key or its value.
+print("LangSmith tracing enabled:", os.getenv("LANGSMITH_TRACING", "").strip().lower() == "true")
+print("LangSmith API key configured:", bool(os.getenv("LANGSMITH_API_KEY")))
+print("LangSmith project:", os.getenv("LANGSMITH_PROJECT"))
 
 # Import the RAG pipeline only after tracing configuration is ready.
 from rag import Rag
