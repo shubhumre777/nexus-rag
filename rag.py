@@ -35,8 +35,8 @@ class Rag:
 
         self.embeddings = embeddings if embeddings is not None else FastEmbedEmbeddings(
             model_name=self.embedding_model_name,
-            batch_size=64,
-            threads=2,
+            batch_size=128,
+            threads=4,
             max_length=512
         )
 
@@ -136,6 +136,8 @@ class Rag:
                 loader_cls=CSVLoader,
                 loader_kwargs={"encoding": "utf-8"},
                 silent_errors=False,
+                use_multithreading=True,
+                max_concurrency=4,
             ),
         ]
 
@@ -152,7 +154,7 @@ class Rag:
     def split_document(self, docs):
 
         splitter = RecursiveCharacterTextSplitter(
-            chunk_size=1000,
+            chunk_size=1500,
             chunk_overlap=100,
             length_function=len
         )
