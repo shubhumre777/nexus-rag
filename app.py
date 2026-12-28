@@ -40,10 +40,7 @@ for key in (
     if key in st.secrets:
         os.environ[key] = str(st.secrets[key])
 
-# Keep NEXUS RAG traces separate from other LangSmith projects/agents.
-os.environ["LANGSMITH_PROJECT"] = "NEXUS_RAG"
-os.environ["LANGSMITH_AGENT_ID"] = "NEXUS_RAG"
-os.environ["LANGSMITH_AGENT_ENVIRONMENT"] = "local"
+
 
 # Import the RAG pipeline only after tracing configuration is ready.
 from rag import Rag
