@@ -41,11 +41,6 @@ for key in (
         os.environ[key] = str(st.secrets[key])
 
 
-# Temporary LangSmith configuration diagnostic (does not expose the API key).
-st.write("LangSmith tracing:", os.getenv("LANGSMITH_TRACING"))
-st.write("LangSmith project:", os.getenv("LANGSMITH_PROJECT"))
-st.write("LangSmith API key loaded:", bool(os.getenv("LANGSMITH_API_KEY")))
-
 # Import the RAG pipeline only after tracing configuration is ready.
 from rag import Rag
 
