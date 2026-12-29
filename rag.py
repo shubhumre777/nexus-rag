@@ -8,6 +8,9 @@ load_dotenv(override=False)
 warnings.filterwarnings("ignore", category=UserWarning)
 
 from langchain_groq import ChatGroq
+from langchain.agents import create_agent
+from langchain_core.messages import ToolMessage
+from tools.visualization_tool import Create_Graph, get_artifact
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_community.document_loaders import (
     DirectoryLoader,
@@ -97,6 +100,20 @@ class Rag:
         # fails before sending the first response chunk.
         self.primary_stream_chain = self.prompt | self.llm_1 | self.parser
         self.fallback_stream_chain = self.prompt | self.llm_2 | self.parser
+
+        self.agent = create_agent(
+            model=self.llm_1,
+            tools=[Create_Graph],
+            system_prompt="""You are NEXUS RAG, a document-grounded assistant.
+Use the supplied document context. Do not invent document facts or data.
+If the answer is absent from context, say so.
+When users request visualizations, use Create_Graph. For multiple distinct
+charts, call the tool once per chart. Random/example data is allowed only
+when explicitly requested by the user.
+Never output Plotly JSON, artifact IDs, image URLs, Markdown image syntax,
+HTML, or JavaScript. The application renders charts. Briefly describe
+successfully generated chart(s) in your final response."""
+        )
 
     def get_session_history(self, session_id: str):
         if session_id not in self.chat_history:
@@ -386,6 +403,58 @@ class Rag:
                 del history[:-8]
 
         return generate(), sources
+
+    def chat_with_tools(self, question: str, session_id: str, k: int = 5):
+        """Run document-grounded agent tool calling and return text, sources and charts."""
+        import json
+
+        retrieved_chunks = self.retrieve_document_objects(question, k=k)
+        context = "\\n\\n".join(
+            f"[Source: {Path(doc.metadata.get('source', 'Unknown')).name}]\\n{doc.page_content}"
+            for doc in retrieved_chunks
+        )
+
+        sources, seen_sources = [], set()
+        for doc in retrieved_chunks:
+            source_path = doc.metadata.get("source")
+            if not source_path:
+                continue
+            filename, page = Path(source_path).name, doc.metadata.get("page")
+            key = (filename, page)
+            if key not in seen_sources:
+                seen_sources.add(key)
+                source = {"filename": filename}
+                if page is not None:
+                    source["page"] = page
+                sources.append(source)
+
+        history = self.get_session_history(session_id)
+        agent_messages = list(history) + [
+            HumanMessage(content=f"Document context:\\n{context}\\n\\nQuestion: {question}")
+        ]
+        result = self.agent.invoke({"messages": agent_messages})
+
+        charts = []
+        for message in result["messages"]:
+            if isinstance(message, ToolMessage):
+                try:
+                    payload = json.loads(message.content)
+                    if payload.get("artifact_type") == "plotly":
+                        figure = get_artifact(payload["artifact_id"])
+                        if figure is not None:
+                            charts.append(figure)
+                except (ValueError, TypeError, KeyError, AttributeError):
+                    continue
+
+        answer = next(
+            (message.content for message in reversed(result["messages"])
+             if message.type == "ai" and isinstance(message.content, str) and message.content),
+            "I couldn't generate a response. Please try again."
+        )
+        history.extend([HumanMessage(content=question), AIMessage(content=answer)])
+        if len(history) > 8:
+            del history[:-8]
+        return answer, sources, charts
 
     def clear_history(self, session_id: str):
         self.chat_history[session_id] = []
