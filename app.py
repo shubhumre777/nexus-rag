@@ -383,6 +383,8 @@ if st.session_state.index_ready:
         for message in active_chat["messages"]:
             with st.chat_message(message["role"]):
                 st.markdown(message["content"])
+                for chart in message.get("charts", []):
+                    st.plotly_chart(chart, use_container_width=True)
                 display_sources(message.get("sources", []))
 
         question = st.chat_input("Ask something about your uploaded documents...")
@@ -403,20 +405,23 @@ if st.session_state.index_ready:
 
             with st.chat_message("assistant"):
                 try:
-                    # The chat ID keeps LangChain history separate per thread.
-                    answer_stream, sources = st.session_state.rag.stream_chat(
+                    # The agent automatically decides whether visualization tools are needed.
+                    answer, sources, charts = st.session_state.rag.chat_with_tools(
                         question,
                         st.session_state.active_conversation_id,
                         k=5,
                     )
 
-                    answer = st.write_stream(answer_stream)
+                    st.markdown(answer)
+                    for chart in charts:
+                        st.plotly_chart(chart, use_container_width=True)
                     display_sources(sources)
 
                     active_chat["messages"].append({
                         "role": "assistant",
                         "content": answer,
                         "sources": sources,
+                        "charts": charts,
                     })
 
                 except Exception as error:
