@@ -37,3 +37,6 @@ rank_bm25
 
 # LangSmith tracing and observability
 langsmith
+
+# Interactive chart rendering
+plotly>=5.0
